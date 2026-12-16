@@ -31,8 +31,8 @@ target_include_directories(exponentialcms-client-cppwinrt INTERFACE
 target_compile_features(exponentialcms-client-cppwinrt INTERFACE cxx_std_20)
 target_link_libraries(exponentialcms-client-cppwinrt INTERFACE WindowsApp)
 if(MSVC)
-  # C++/WinRT's projection headers are large
-  target_compile_options(exponentialcms-client-cppwinrt INTERFACE /bigobj)
+  # C++/WinRT's projection headers are large; the sources are UTF-8
+  target_compile_options(exponentialcms-client-cppwinrt INTERFACE /bigobj /utf-8)
 endif()
 set_target_properties(exponentialcms-client-cppwinrt PROPERTIES EXPORT_NAME cppwinrt)
 

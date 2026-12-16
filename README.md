@@ -92,7 +92,7 @@ target_link_libraries(main PRIVATE exponential::cppwinrt)
 ```
 
 **CMake** without vcpkg: `add_subdirectory(<clone>)` or `cmake --install`, then the same target. It brings C++20,
-`/bigobj` and `WindowsApp.lib`.
+`/bigobj`, `/utf-8` and `WindowsApp.lib`.
 
 **MSBuild**: add `<clone>/include` to the include directories, set C++20 (`/std:c++20`) and link `WindowsApp.lib`.
 The C++/WinRT headers of the Windows SDK are enough; `msbuild/exponentialcms-client-cppwinrt.sln` builds the
