@@ -4,7 +4,7 @@ vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO se7enxweb/exponentialcms-client-cppwinrt
     REF "v${VERSION}"
-    SHA512 0
+    SHA512 6f48861c3288a09f40c52e930fbebc2d0d5c56e1fd9534fddf3e2fb20f5666e9d981836096abaf10b6ed3386bdc3fe9913a25e36ae8b3061e35544c4be9960a6
     HEAD_REF main
 )
 
