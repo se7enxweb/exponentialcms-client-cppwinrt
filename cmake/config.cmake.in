@@ -1,0 +1,5 @@
+# exponentialcms-client-cppwinrt: find_package(exponentialcms-client-cppwinrt CONFIG REQUIRED) gives the target
+# exponential::cppwinrt (header-only, C++20, WindowsApp.lib).
+@PACKAGE_INIT@
+include("${CMAKE_CURRENT_LIST_DIR}/exponentialcms-client-cppwinrt-targets.cmake")
+check_required_components(exponentialcms-client-cppwinrt)

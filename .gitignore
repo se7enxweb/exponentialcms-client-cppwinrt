@@ -1,0 +1,7 @@
+build/
+out/
+.vs/
+*.user
+x64/
+Win32/
+ARM64/

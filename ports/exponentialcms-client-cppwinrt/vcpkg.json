@@ -1,0 +1,19 @@
+{
+  "name": "exponentialcms-client-cppwinrt",
+  "version": "0.0.1",
+  "description": "C++/WinRT client of the Exponential CMS content REST API (Windows.Web.Http, Windows.Data.Json, coroutines), generated from the kernel's headless contract (OpenAPI 3.1).",
+  "homepage": "https://github.com/se7enxweb/exponentialcms-client-cppwinrt",
+  "license": "MIT OR LGPL-2.1-or-later OR GPL-2.0-or-later",
+  "supports": "windows & !mingw",
+  "dependencies": [
+    "cppwinrt",
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    },
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true
+    }
+  ]
+}

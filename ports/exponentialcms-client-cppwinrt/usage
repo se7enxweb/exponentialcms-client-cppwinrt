@@ -1,0 +1,6 @@
+exponentialcms-client-cppwinrt provides CMake targets:
+
+  find_package(exponentialcms-client-cppwinrt CONFIG REQUIRED)
+  target_link_libraries(main PRIVATE exponential::cppwinrt)
+
+and the header <exponential/winrt.h> (C++20).

@@ -1,0 +1,80 @@
+name: CI
+
+# On GitHub-hosted runners only. The contract is valid OpenAPI 3.1 and the committed api.h is what it generates
+# (Linux); on Windows, CMake builds x64, x86 and ARM64 with Visual Studio 2022 and runs the decoder test (x64, x86),
+# MSBuild builds the solution in msbuild/, and a program takes the client from vcpkg through the overlay port in
+# ports/. Nothing talks to a live site. The release workflow calls this one and publishes its archives.
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openapi-spec-validator==0.7.2
+      - run: python3 scripts/validate.py
+      - run: scripts/generate.sh
+      - name: The generated api.h is current
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then git status --short | head -40; echo "::error::run scripts/generate.sh and commit the result"; exit 1; fi
+
+  cmake:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, Win32, ARM64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (CMake, Visual Studio 2022)
+        run: |
+          cmake -B build/cmake -A ${{ matrix.arch }}
+          cmake --build build/cmake --config Release
+          cmake --install build/cmake --config Release --prefix build/install
+      - name: The decoder test
+        if: matrix.arch != 'ARM64'
+        run: ctest --test-dir build/cmake -C Release --output-on-failure
+      - name: Zip
+        shell: bash
+        run: |
+          case "${{ matrix.arch }}" in x64) n=win-x64;; Win32) n=win-x86;; ARM64) n=win-arm64;; esac
+          scripts/package.sh build/install "$n"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expclient-cppwinrt-${{ matrix.arch }}
+          path: build/dist/*.zip
+
+  msbuild:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build the solution (MSBuild)
+        run: msbuild msbuild/exponentialcms-client-cppwinrt.sln /m /p:Configuration=Release /p:Platform=x64
+      - name: The decoder test
+        run: build/msbuild/x64/Release/test_decode.exe
+
+  vcpkg:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: A program takes the client from vcpkg (the overlay port)
+        shell: pwsh
+        run: |
+          cmake -B build/consumer -S tests/vcpkg-consumer -A x64 `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_OVERLAY_PORTS="$PWD/ports" -DVCPKG_TARGET_TRIPLET=x64-windows
+          cmake --build build/consumer --config Release
+          build/consumer/Release/consumer.exe
