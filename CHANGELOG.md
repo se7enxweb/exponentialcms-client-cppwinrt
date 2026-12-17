@@ -10,6 +10,9 @@
 - Updated: `GET /resolve` takes `urlAlias`; `path` is deprecated and still accepted.
 - Updated: `Content` is one object schema instead of an `allOf`, every cacheable GET takes `If-None-Match`, and eztags
   fields carry `<field>_tags`.
+- Updated: `ResolvePathAsync` takes its address in `ResolvePathParams` (`url_alias`, and the deprecated `path`), as both
+  are optional in the contract; `expcat resolve` passes the address as both, so it reads the same content from kernels
+  before the 6.0.15 contract and current ones.
 
 ## 0.0.1
 

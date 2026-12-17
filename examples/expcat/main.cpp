@@ -130,7 +130,9 @@ int wmain(int argc, wchar_t** argv)
         }
         else if (command == L"resolve" && argc > 3)
         {
-            print_content(client.ResolvePathAsync(winrt::hstring{ argv[3] }).get());
+            // the alias as urlAlias and as path: a kernel before the 6.0.15 contract knows only path
+            winrt::hstring alias{ argv[3] };
+            print_content(client.ResolvePathAsync({ .url_alias = alias, .path = alias }).get());
         }
         else
         {
