@@ -2,7 +2,7 @@
 """Generates the C++/WinRT layer of the Exponential client from schema/exponential-core.openapi.json.
 
     python3 scripts/generate.py [schema] [header]
-    (default: schema/exponential-core.openapi.json, include/exponential/winrt/api.h)
+    (default: schema/exponential-$CONTRACT.openapi.json with CONTRACT=core|extended, default core; include/exponential/winrt/api.h)
 
 It runs on the development host (Python 3, no packages) and its output is committed, so building the client needs no
 Python. It walks the contract the way the C generator of the Amiga, Win32 and DOS clients does, and writes:
@@ -29,10 +29,11 @@ The field types:
 Never edit the output: change this script and run it.
 """
 import json
+import os
 import re
 import sys
 
-SCHEMA = sys.argv[1] if len(sys.argv) > 1 else "schema/exponential-core.openapi.json"
+SCHEMA = sys.argv[1] if len(sys.argv) > 1 else f"schema/exponential-{os.environ.get('CONTRACT', 'core')}.openapi.json"
 HEADER = sys.argv[2] if len(sys.argv) > 2 else "include/exponential/winrt/api.h"
 
 doc = json.load(open(SCHEMA))
