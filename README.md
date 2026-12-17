@@ -101,11 +101,11 @@ example and the test that way. With the `Microsoft.Windows.CppWinRT` NuGet packa
 The [releases](https://github.com/se7enxweb/exponentialcms-client-cppwinrt/releases) carry
 `expclient-cppwinrt-<version>-win-x64.zip` (`-win-x86`, `-win-arm64`): `expcat.exe` and the headers.
 
-Version 0.0.1:
+Version 0.0.2:
 
-- [expclient-cppwinrt-0.0.1-win-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v0.0.1/expclient-cppwinrt-0.0.1-win-x64.zip)
-- [expclient-cppwinrt-0.0.1-win-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v0.0.1/expclient-cppwinrt-0.0.1-win-x86.zip)
-- [expclient-cppwinrt-0.0.1-win-arm64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v0.0.1/expclient-cppwinrt-0.0.1-win-arm64.zip)
+- [expclient-cppwinrt-0.0.2-win-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v0.0.2/expclient-cppwinrt-0.0.2-win-x64.zip)
+- [expclient-cppwinrt-0.0.2-win-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v0.0.2/expclient-cppwinrt-0.0.2-win-x86.zip)
+- [expclient-cppwinrt-0.0.2-win-arm64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v0.0.2/expclient-cppwinrt-0.0.2-win-arm64.zip)
 
 The links of every version are in its release notes. A download link has the form
 `https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v<version>/<file>`: it redirects to the file
@@ -273,7 +273,7 @@ The same contract, generated for other platforms. The contract itself is describ
 
 ## Versions
 
-The first version is 0.0.1 (`VERSION`). A version is a tag `v<version>` on `main`; a published version is never
+The first version was 0.0.1; the current one is in `VERSION`. A version is a tag `v<version>` on `main`; a published version is never
 changed or replaced.
 
 ## Licensing

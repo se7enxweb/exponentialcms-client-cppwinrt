@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.2
+
+- Updated: The client is generated from the kernel's core contract `share/api/exponential-core.openapi.json`
+  (schema `32822b8b68a6`, published by se7enxweb/exponential since `d867300022`, before `da5fb4df49c5`), the read API with the editorial, media and access feature sets. The scripts take
+  `CONTRACT=core|extended` (default core).
+- Added: The operations of the editorial, media and access feature sets: drafts, versions, diff, locks, locations,
+  translations, approval, scheduling, preview tokens, uploads, image aliases and focal points, access checks.
+- Updated: `GET /resolve` takes `urlAlias`; `path` is deprecated and still accepted.
+- Updated: `Content` is one object schema instead of an `allOf`, every cacheable GET takes `If-None-Match`, and eztags
+  fields carry `<field>_tags`.
+- Updated: `ResolvePathAsync` takes its address in `ResolvePathParams` (`url_alias`, and the deprecated `path`), as both
+  are optional in the contract; `expcat resolve` passes the address as both, so it reads the same content from kernels
+  before the 6.0.15 contract and current ones.
+
 ## 0.0.1
 
 - Added: The C++/WinRT client of the content REST API `/api/content/v1`: a header-only C++20 library on

@@ -37,11 +37,11 @@
 
 #include "exponential/winrt/api.h"
 
-#define EXPONENTIAL_CPPWINRT_VERSION "0.0.1"
+#define EXPONENTIAL_CPPWINRT_VERSION "0.0.2"
 
 namespace exponential
 {
-    inline constexpr wchar_t client_version[] = L"0.0.1";
+    inline constexpr wchar_t client_version[] = L"0.0.2";
 
     // A failed request: status() is the HTTP status (0 when there was no answer), title() and detail() those of the
     // RFC 9457 problem the server sent, code() the HRESULT of a network or TLS failure.
