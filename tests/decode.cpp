@@ -220,6 +220,36 @@ static void test_write_operation()
     CHECK(lock.language == winrt::hstring(L"eng-GB"));
     CHECK(lock.held == true && lock.mine == true);
 
+    // diagnostics: the problem answer one level at a time
+    for (int level = 0; level < 3; level++)
+    {
+        std::printf("problem answer, level %d\n", level);
+        try
+        {
+            if (level == 0)
+            {
+                client.SendAsync(L"POST", L"/missing", nullptr).get();
+            }
+            else if (level == 1)
+            {
+                client.SendObjectAsync(L"POST", L"/missing", nullptr).get();
+            }
+            else
+            {
+                client.EditorialLockReleaseAsync(43).get();
+            }
+            std::printf("  no exception\n");
+        }
+        catch (Error const& e)
+        {
+            std::printf("  caught %s\n", e.what());
+        }
+        catch (...)
+        {
+            std::printf("  caught something else\n");
+        }
+    }
+
     // an optional body left out: no content is sent; the problem answer is an exponential::Error
     bool caught = false;
     try
