@@ -204,43 +204,17 @@ namespace exponential
                 }
             }
 
-            HttpResponseMessage response{ nullptr };
-            winrt::hstring body;
-            auto timed_out = std::make_shared<std::atomic<bool>>(false);   // the timer may outlive this frame
-            std::string failure;
-            winrt::hresult failure_code{};
-            try
-            {
-                auto operation = http.SendRequestAsync(request, HttpCompletionOption::ResponseContentRead);
-                auto timer = winrt::Windows::System::Threading::ThreadPoolTimer::CreateTimer(
-                    [operation, timed_out](auto&&) {
-                        *timed_out = true;
-                        operation.Cancel();
-                    },
-                    std::chrono::duration_cast<winrt::Windows::Foundation::TimeSpan>(timeout));
-                try
-                {
-                    response = co_await operation;
-                }
-                catch (...)
-                {
-                    timer.Cancel();
-                    throw;
-                }
-                timer.Cancel();
-                body = co_await response.Content().ReadAsStringAsync();
-            }
-            catch (winrt::hresult_error const& e)
-            {
-                failure_code = e.code();
-                failure = *timed_out ? std::string("the server did not answer in time")
-                                    : winrt::to_string(e.message());
-            }
-            if (!response || failure_code != winrt::hresult{})
+            // the exchange is a coroutine of its own: it catches the network's failures and throws nothing, so this
+            // one, which throws exponential::Error, has no co_await inside a try block (32-bit x86 builds end with a
+            // fail-fast when a coroutine throws after one)
+            Exchange exchange = co_await ExchangeAsync(http, request, timeout);
+            HttpResponseMessage response = exchange.response;
+            winrt::hstring body = exchange.body;
+            if (!response || exchange.failure_code != winrt::hresult{})
             {
                 throw Error("the request to " + winrt::to_string(state->base) + " failed: "
-                                + (failure.empty() ? std::string("no answer") : failure),
-                            0, {}, {}, failure_code);
+                                + (exchange.failure.empty() ? std::string("no answer") : exchange.failure),
+                            0, {}, {}, exchange.failure_code);
             }
 
             int status = static_cast<int>(response.StatusCode());
@@ -312,6 +286,54 @@ namespace exponential
         }
 
     private:
+        // What one exchange with the server gave: the answer and its text, or why there is none.
+        struct Exchange
+        {
+            winrt::Windows::Web::Http::HttpResponseMessage response{ nullptr };
+            winrt::hstring body;
+            std::string failure;
+            winrt::hresult failure_code{};
+        };
+
+        // Sends the request and reads the answer within the timeout. Never throws: a network or TLS failure, or the
+        // timeout, is in the result.
+        static Task<Exchange> ExchangeAsync(winrt::Windows::Web::Http::HttpClient http,
+                                            winrt::Windows::Web::Http::HttpRequestMessage request,
+                                            std::chrono::milliseconds timeout)
+        {
+            using namespace winrt::Windows::Web::Http;
+
+            Exchange result;
+            auto timed_out = std::make_shared<std::atomic<bool>>(false);   // the timer may outlive this frame
+            winrt::Windows::System::Threading::ThreadPoolTimer timer{ nullptr };
+            try
+            {
+                auto operation = http.SendRequestAsync(request, HttpCompletionOption::ResponseContentRead);
+                timer = winrt::Windows::System::Threading::ThreadPoolTimer::CreateTimer(
+                    [operation, timed_out](auto&&) {
+                        *timed_out = true;
+                        operation.Cancel();
+                    },
+                    std::chrono::duration_cast<winrt::Windows::Foundation::TimeSpan>(timeout));
+                result.response = co_await operation;
+                timer.Cancel();
+                timer = nullptr;
+                result.body = co_await result.response.Content().ReadAsStringAsync();
+            }
+            catch (winrt::hresult_error const& e)
+            {
+                if (timer)
+                {
+                    timer.Cancel();
+                }
+                result.response = nullptr;
+                result.failure_code = e.code();
+                result.failure = *timed_out ? std::string("the server did not answer in time")
+                                           : winrt::to_string(e.message());
+            }
+            co_return result;
+        }
+
         struct State
         {
             mutable std::mutex lock;
