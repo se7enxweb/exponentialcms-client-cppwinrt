@@ -204,12 +204,18 @@ namespace exponential
                 }
             }
 
-            // the exchange is a coroutine of its own: it catches the network's failures and throws nothing, so this
-            // one, which throws exponential::Error, has no co_await inside a try block (32-bit x86 builds end with a
-            // fail-fast when a coroutine throws after one)
+            // the exchange is a coroutine of its own: it catches the network's failures and throws nothing
             Exchange exchange = co_await ExchangeAsync(http, request, timeout);
             HttpResponseMessage response = exchange.response;
             winrt::hstring body = exchange.body;
+            if (!response || exchange.failure_code != winrt::hresult{} || static_cast<int>(response.StatusCode()) < 200
+                || static_cast<int>(response.StatusCode()) >= 300)
+            {
+                // exponential::Error is thrown from a thread pool callback of its own, not from inside the completion
+                // handler of the HTTP operation that resumed this coroutine: 32-bit x86 programs end with a fail-fast
+                // when an exception is thrown there
+                co_await winrt::resume_background();
+            }
             if (!response || exchange.failure_code != winrt::hresult{})
             {
                 throw Error("the request to " + winrt::to_string(state->base) + " failed: "
