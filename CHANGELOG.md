@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.0.3
+
+- Added: The write operations of the kernel's core contract (schema `32822b8b68a6`). 0.0.2 generated only its GET
+  operations: the generator skipped every operation whose method was not GET, so the drafts, versions, locks,
+  locations, translations, approval, scheduling, preview token, upload and focal point operations that change content
+  were missing. Every operation is generated now: GET, POST, PUT, PATCH and DELETE.
+- Added: A write operation takes its request body after the path parameters as a
+  `winrt::Windows::Data::Json::IJsonValue`, so a `JsonObject` or a `JsonValue` (`nullptr` or left out where the
+  contract makes it optional). It is sent with `HttpStringContent` as `application/json`. The answer is read like a
+  GET answer into the generated struct; a problem answer (`application/problem+json`) throws `exponential::Error`
+  with its status, title and detail, as before.
+- Added: `Client::SendAsync(method, path, body)` and `SendObjectAsync()`, the request every operation goes through;
+  `GetAsync()` and `GetObjectAsync()` are GETs through them, unchanged.
+- Added: `Client::HttpFilter()`, an `IHttpFilter` of your own (a proxy, logging, a test) instead of the default
+  `HttpBaseProtocolFilter`.
+- Fixed: A problem answer, or a failed request, ended a 32-bit x86 program with a fail-fast instead of throwing
+  `exponential::Error`: the request coroutine was unwound with the error in flight. The request now completes with
+  the error as its result (`Task<T>` takes a `co_return` of an `exception_ptr`), and the `co_await` or `get()` of the
+  operation throws it as before. 0.0.2 had the same fault for any problem answer on x86.
+- Updated: The decoder test sends `EditorialLockAcquireAsync()` with a JSON body through a filter that checks the
+  method, the Content-Type and the body, and checks a refused write operation's problem, a problem answer of
+  `SendAsync()` and a failure through three awaiting levels.
+- Updated: Version 0.0.3 in VERSION, `EXPONENTIAL_CPPWINRT_VERSION`, the overlay port, the vcpkg consumer test and
+  the README download links.
+
 ## 0.0.2
 
 - Updated: The client is generated from the kernel's core contract `share/api/exponential-core.openapi.json`
