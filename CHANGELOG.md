@@ -15,6 +15,9 @@
   `GetAsync()` and `GetObjectAsync()` are GETs through them, unchanged.
 - Added: `Client::HttpFilter()`, an `IHttpFilter` of your own (a proxy, logging, a test) instead of the default
   `HttpBaseProtocolFilter`.
+- Fixed: `exponential::Task<T>` resumes the coroutine that awaits it from its final suspension, after its frame is
+  gone, instead of from `return_value()` or `unhandled_exception()`. A problem answer passing through several awaiting
+  levels (an operation, `SendObjectAsync()`, `SendAsync()`) ended a 32-bit x86 program with a fail-fast.
 - Updated: The decoder test sends `EditorialLockAcquireAsync()` with a JSON body through a filter that checks the
   method, the Content-Type and the body, and checks a refused write operation's problem.
 - Updated: Version 0.0.3 in VERSION, `EXPONENTIAL_CPPWINRT_VERSION`, the overlay port, the vcpkg consumer test and

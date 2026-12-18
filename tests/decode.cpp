@@ -212,6 +212,7 @@ static void test_write_operation()
 
 int main()
 {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);   // a crash still shows the checks that failed before it
     winrt::init_apartment();
     test_page();
     test_version();

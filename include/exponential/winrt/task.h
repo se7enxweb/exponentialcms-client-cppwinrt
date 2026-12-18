@@ -41,34 +41,47 @@ namespace exponential
 
             Task get_return_object() noexcept { return Task{ state }; }
             std::suspend_never initial_suspend() noexcept { return {}; }
-            std::suspend_never final_suspend() noexcept { return {}; }
+
+            // The operation is done once its frame is suspended for the last time: the frame is destroyed, then the
+            // waiter goes on. Resuming the waiter from return_value() or unhandled_exception() instead would run it
+            // inside this frame's catch handler, nested once per co_await level, which 32-bit x86 builds do not
+            // survive when an exception passes through several levels.
+            struct FinalAwaiter
+            {
+                bool await_ready() const noexcept { return false; }
+
+                void await_suspend(std::coroutine_handle<promise_type> self) noexcept
+                {
+                    std::shared_ptr<State> state = self.promise().state;
+                    std::coroutine_handle<> waiter;
+                    {
+                        std::lock_guard guard(state->lock);
+                        state->done = true;
+                        waiter = std::exchange(state->waiter, nullptr);
+                    }
+                    self.destroy();
+                    state->done_signal.notify_all();
+                    if (waiter)
+                    {
+                        waiter.resume();   // the coroutine that co_awaits this one goes on, on this thread
+                    }
+                }
+
+                void await_resume() const noexcept {}
+            };
+
+            FinalAwaiter final_suspend() noexcept { return {}; }
 
             void return_value(T value)
             {
-                finish([&] { state->value.emplace(std::move(value)); });
+                std::lock_guard guard(state->lock);
+                state->value.emplace(std::move(value));
             }
 
             void unhandled_exception() noexcept
             {
-                finish([&] { state->error = std::current_exception(); });
-            }
-
-        private:
-            template <typename F>
-            void finish(F&& store)
-            {
-                std::coroutine_handle<> waiter;
-                {
-                    std::lock_guard guard(state->lock);
-                    store();
-                    state->done = true;
-                    waiter = std::exchange(state->waiter, nullptr);
-                }
-                state->done_signal.notify_all();
-                if (waiter)
-                {
-                    waiter.resume();   // the coroutine that co_awaits this one goes on, on this thread
-                }
+                std::lock_guard guard(state->lock);
+                state->error = std::current_exception();
             }
         };
 
