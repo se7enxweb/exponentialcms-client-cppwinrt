@@ -2177,6 +2177,48 @@ namespace exponential
                 co_return answer;
             }
 
+            // Approves a waiting approval as one of its approvers; the approval workflow then publishes the version (workflo POST /editorial/approvals/{itemId}/approve (editorialApprovalApprove)
+            Task<EditorialInboxItem> EditorialApprovalApproveAsync(int64_t item_id, winrt::Windows::Data::Json::IJsonValue body = nullptr) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/approvals/");
+                url.segment(item_id);
+                url.add(L"/approve");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                EditorialInboxItem answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Adds a comment to a collaboration item the requester takes part in, while it is open or waiting (as the approv POST /editorial/approvals/{itemId}/comments (editorialApprovalComment)
+            Task<EditorialInboxItem> EditorialApprovalCommentAsync(int64_t item_id, winrt::Windows::Data::Json::IJsonValue body) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/approvals/");
+                url.segment(item_id);
+                url.add(L"/comments");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                EditorialInboxItem answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Rejects a waiting approval as one of its approvers. POST /editorial/approvals/{itemId}/reject (editorialApprovalReject)
+            Task<EditorialInboxItem> EditorialApprovalRejectAsync(int64_t item_id, winrt::Windows::Data::Json::IJsonValue body = nullptr) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/approvals/");
+                url.segment(item_id);
+                url.add(L"/reject");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                EditorialInboxItem answer;
+                read(o, answer);
+                co_return answer;
+            }
+
             // What a client needs to know before it edits: settings, upload limit, languages. GET /editorial/capabilities (editorialCapabilities)
             Task<EditorialCapabilities> EditorialCapabilitiesAsync() const
             {
@@ -2185,6 +2227,18 @@ namespace exponential
                 url.add(L"/editorial/capabilities");
                 auto o = co_await self.GetObjectAsync(url.str());
                 EditorialCapabilities answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Creates content below a location (GraphQL createContent), a draft unless publish is true. POST /editorial/content (editorialContentCreate)
+            Task<EditorialContentResult> EditorialContentCreateAsync(winrt::Windows::Data::Json::IJsonValue body) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/content");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                EditorialContentResult answer;
                 read(o, answer);
                 co_return answer;
             }
@@ -2202,6 +2256,61 @@ namespace exponential
                 url.query(L"offset", params.offset);
                 auto o = co_await self.GetObjectAsync(url.str());
                 EditorialInbox answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Removes a location, to the trash by default (GraphQL deleteContent). DELETE /editorial/locations/{nodeId} (editorialLocationRemove)
+            Task<EditorialContentResult> EditorialLocationRemoveAsync(int64_t node_id, winrt::Windows::Data::Json::IJsonValue body = nullptr) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/locations/");
+                url.segment(node_id);
+                auto o = co_await self.SendObjectAsync(L"DELETE", url.str(), std::move(body));
+                EditorialContentResult answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Hides a location and what is below it (GraphQL hideContent). POST /editorial/locations/{nodeId}/hide (editorialLocationHide)
+            Task<EditorialContentResult> EditorialLocationHideAsync(int64_t node_id) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/locations/");
+                url.segment(node_id);
+                url.add(L"/hide");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), nullptr);
+                EditorialContentResult answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Moves a location below another (GraphQL moveContent). POST /editorial/locations/{nodeId}/move (editorialLocationMove)
+            Task<EditorialContentResult> EditorialLocationMoveAsync(int64_t node_id, winrt::Windows::Data::Json::IJsonValue body) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/locations/");
+                url.segment(node_id);
+                url.add(L"/move");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                EditorialContentResult answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Reveals a hidden location (GraphQL revealContent). POST /editorial/locations/{nodeId}/reveal (editorialLocationReveal)
+            Task<EditorialContentResult> EditorialLocationRevealAsync(int64_t node_id) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/locations/");
+                url.segment(node_id);
+                url.add(L"/reveal");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), nullptr);
+                EditorialContentResult answer;
                 read(o, answer);
                 co_return answer;
             }
@@ -2237,6 +2346,20 @@ namespace exponential
                 co_return answer;
             }
 
+            // Creates a draft of an object, from the current or a given version, in a language. POST /editorial/objects/{objectId}/drafts (editorialDraftsCreate)
+            Task<EditorialVersion> EditorialDraftsCreateAsync(int64_t object_id, winrt::Windows::Data::Json::IJsonValue body = nullptr) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/objects/");
+                url.segment(object_id);
+                url.add(L"/drafts");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                EditorialVersion answer;
+                read(o, answer);
+                co_return answer;
+            }
+
             // Who is editing an object: its drafts changed in the last hour, by version, language and author id. GET /editorial/objects/{objectId}/editing (editorialEditing)
             Task<EditorialEditing> EditorialEditingAsync(int64_t object_id) const
             {
@@ -2247,6 +2370,34 @@ namespace exponential
                 url.add(L"/editing");
                 auto o = co_await self.GetObjectAsync(url.str());
                 EditorialEditing answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Places content at one more location (GraphQL addLocation). POST /editorial/objects/{objectId}/locations (editorialLocationAdd)
+            Task<EditorialContentResult> EditorialLocationAddAsync(int64_t object_id, winrt::Windows::Data::Json::IJsonValue body) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/objects/");
+                url.segment(object_id);
+                url.add(L"/locations");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                EditorialContentResult answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Takes the edit lock of an object in a language, or extends one's own; 409 locked while another user holds it. POST /editorial/objects/{objectId}/lock (editorialLockAcquire)
+            Task<EditorialLock> EditorialLockAcquireAsync(int64_t object_id, winrt::Windows::Data::Json::IJsonValue body = nullptr) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/objects/");
+                url.segment(object_id);
+                url.add(L"/lock");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                EditorialLock answer;
                 read(o, answer);
                 co_return answer;
             }
@@ -2266,6 +2417,34 @@ namespace exponential
                 co_return answer;
             }
 
+            // Breaks the edit lock of another user (content/unlock); the break is audited and its holder told at the next st POST /editorial/objects/{objectId}/lock/force-release (editorialLockForceRelease)
+            Task<EditorialLock> EditorialLockForceReleaseAsync(int64_t object_id, winrt::Windows::Data::Json::IJsonValue body = nullptr) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/objects/");
+                url.segment(object_id);
+                url.add(L"/lock/force-release");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                EditorialLock answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Gives back one's own edit lock of an object in a language. POST /editorial/objects/{objectId}/lock/release (editorialLockRelease)
+            Task<EditorialLock> EditorialLockReleaseAsync(int64_t object_id, winrt::Windows::Data::Json::IJsonValue body = nullptr) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/objects/");
+                url.segment(object_id);
+                url.add(L"/lock/release");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                EditorialLock answer;
+                read(o, answer);
+                co_return answer;
+            }
+
             // When an object is to be published and taken down, and whether its class can be scheduled. GET /editorial/objects/{objectId}/schedule (editorialSchedule)
             Task<EditorialSchedule> EditorialScheduleAsync(int64_t object_id) const
             {
@@ -2276,6 +2455,36 @@ namespace exponential
                 url.add(L"/schedule");
                 auto o = co_await self.GetObjectAsync(url.str());
                 EditorialSchedule answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Adds a translation copied from the main language, with these fields (GraphQL translateContent). POST /editorial/objects/{objectId}/translations/{language} (editorialTranslationAdd)
+            Task<EditorialContentResult> EditorialTranslationAddAsync(int64_t object_id, winrt::hstring language, winrt::Windows::Data::Json::IJsonValue body = nullptr) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/objects/");
+                url.segment(object_id);
+                url.add(L"/translations/");
+                url.segment(language);
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                EditorialContentResult answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Removes a translation (content/removetranslation); never the main or the last language. DELETE /editorial/objects/{objectId}/translations/{language} (editorialTranslationRemove)
+            Task<EditorialContentResult> EditorialTranslationRemoveAsync(int64_t object_id, winrt::hstring language) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/objects/");
+                url.segment(object_id);
+                url.add(L"/translations/");
+                url.segment(language);
+                auto o = co_await self.SendObjectAsync(L"DELETE", url.str(), nullptr);
+                EditorialContentResult answer;
                 read(o, answer);
                 co_return answer;
             }
@@ -2312,6 +2521,22 @@ namespace exponential
                 co_return answer;
             }
 
+            // Discards a draft the requester may remove. POST /editorial/objects/{objectId}/versions/{version}/discard (editorialDraftsDiscard)
+            Task<EditorialVersion> EditorialDraftsDiscardAsync(int64_t object_id, int64_t version) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/objects/");
+                url.segment(object_id);
+                url.add(L"/versions/");
+                url.segment(version);
+                url.add(L"/discard");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), nullptr);
+                EditorialVersion answer;
+                read(o, answer);
+                co_return answer;
+            }
+
             // What the edit form of a draft of the requester shows (content/edit/edit.tpl): the object, its class, the langu GET /editorial/objects/{objectId}/versions/{version}/form (editorialDraftsForm)
             Task<EditorialForm> EditorialDraftsFormAsync(int64_t object_id, int64_t version, EditorialDraftsFormParams params = {}) const
             {
@@ -2325,6 +2550,54 @@ namespace exponential
                 url.query(L"language", params.language);
                 auto o = co_await self.GetObjectAsync(url.str());
                 EditorialForm answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // A short-lived token to read a version with preview(token:) (GraphQL createPreviewToken). POST /editorial/objects/{objectId}/versions/{version}/preview-token (editorialPreviewToken)
+            Task<EditorialPreviewToken> EditorialPreviewTokenAsync(int64_t object_id, int64_t version, winrt::Windows::Data::Json::IJsonValue body = nullptr) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/objects/");
+                url.segment(object_id);
+                url.add(L"/versions/");
+                url.segment(version);
+                url.add(L"/preview-token");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                EditorialPreviewToken answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Publishes a draft of the requester through content/publish (its workflows, an approval or a wait-until-date ev POST /editorial/objects/{objectId}/versions/{version}/publish (editorialDraftsPublish)
+            Task<EditorialScheduleResult> EditorialDraftsPublishAsync(int64_t object_id, int64_t version) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/objects/");
+                url.segment(object_id);
+                url.add(L"/versions/");
+                url.segment(version);
+                url.add(L"/publish");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), nullptr);
+                EditorialScheduleResult answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Writes the publish and take-down dates into a draft of the requester, and publishes it to wait for the date wh POST /editorial/objects/{objectId}/versions/{version}/schedule (editorialScheduleSet)
+            Task<EditorialScheduleResult> EditorialScheduleSetAsync(int64_t object_id, int64_t version, winrt::Windows::Data::Json::IJsonValue body = nullptr) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/editorial/objects/");
+                url.segment(object_id);
+                url.add(L"/versions/");
+                url.segment(version);
+                url.add(L"/schedule");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                EditorialScheduleResult answer;
                 read(o, answer);
                 co_return answer;
             }
@@ -2412,6 +2685,34 @@ namespace exponential
                 co_return answer;
             }
 
+            // Sets (or removes, with null) the focal point and the crop rectangle of an image field in a draft of the reques POST /media/images/{contentId}/{attribute}/focal-point (mediaFocalPointSet)
+            Task<MediaFocalPointResult> MediaFocalPointSetAsync(int64_t content_id, winrt::hstring attribute, winrt::Windows::Data::Json::IJsonValue body) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/media/images/");
+                url.segment(content_id);
+                url.add(L"/");
+                url.segment(attribute);
+                url.add(L"/focal-point");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                MediaFocalPointResult answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // A short-lived signed address to send one file to, for a file field of a draft of the requester. POST /media/uploads (mediaUploadSign)
+            Task<MediaUploadSigned> MediaUploadSignAsync(winrt::Windows::Data::Json::IJsonValue body) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/media/uploads");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
+                MediaUploadSigned answer;
+                read(o, answer);
+                co_return answer;
+            }
+
             // An upload of the requester: received, refused with the reason, committed. GET /media/uploads/{uploadId} (mediaUploadStatus)
             Task<MediaUpload> MediaUploadStatusAsync(winrt::hstring upload_id) const
             {
@@ -2420,6 +2721,20 @@ namespace exponential
                 url.add(L"/media/uploads/");
                 url.segment(upload_id);
                 auto o = co_await self.GetObjectAsync(url.str());
+                MediaUpload answer;
+                read(o, answer);
+                co_return answer;
+            }
+
+            // Writes a received and checked upload into its field of the draft (the draft is not published). POST /media/uploads/{uploadId}/commit (mediaUploadCommit)
+            Task<MediaUpload> MediaUploadCommitAsync(winrt::hstring upload_id, winrt::Windows::Data::Json::IJsonValue body = nullptr) const
+            {
+                D self = static_cast<D const&>(*this);
+                Url url;
+                url.add(L"/media/uploads/");
+                url.segment(upload_id);
+                url.add(L"/commit");
+                auto o = co_await self.SendObjectAsync(L"POST", url.str(), std::move(body));
                 MediaUpload answer;
                 read(o, answer);
                 co_return answer;
