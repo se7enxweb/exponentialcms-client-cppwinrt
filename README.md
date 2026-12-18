@@ -51,8 +51,21 @@ int main()
 
 - The operations: `GetVersionAsync`, `GetContentAsync`, `GetContentByRemoteIdAsync`, `GetLocationAsync`,
   `ListChildrenAsync`, `SearchAsync`, `ResolvePathAsync`, `ListClassesAsync`, `GetClassAsync`,
-  `GetOpenApiDocumentAsync`, and `GetAsync(path)` for any other path. Path parameters and required query parameters
-  are arguments; the optional ones are a `<Operation>Params` struct (`{ .lang = L"ger-DE", .limit = 10 }`).
+  `GetOpenApiDocumentAsync`, the editorial, media and access operations, and `GetAsync(path)` for any other path.
+  Path parameters and required query parameters are arguments; the optional ones are a `<Operation>Params` struct
+  (`{ .lang = L"ger-DE", .limit = 10 }`).
+- Write operations (POST, PUT, PATCH, DELETE: drafts, locks, locations, translations, approval, scheduling, uploads,
+  focal points) take their request body after the path parameters as a `winrt::Windows::Data::Json::IJsonValue`, so
+  a `JsonObject` or a `JsonValue` (`nullptr` or left out where the body is optional). It is sent with
+  `HttpStringContent` as `application/json`; the answer is read like a GET answer, and a problem answer throws
+  `exponential::Error`. `SendAsync(method, path, body)` is the request for any other path:
+
+  ```cpp
+  winrt::Windows::Data::Json::JsonObject body;
+  body.SetNamedValue(L"language", winrt::Windows::Data::Json::JsonValue::CreateStringValue(L"eng-GB"));
+  exponential::EditorialLock lock = co_await client.EditorialLockAcquireAsync(42, body);
+  exponential::EditorialVersion draft = co_await client.EditorialDraftsCreateAsync(42);   // optional body left out
+  ```
 - Each returns an `exponential::Task<T>`: it starts at once, is `co_await`-ed from any coroutine (`IAsyncAction`,
   `IAsyncOperation`, `fire_and_forget`) and waited for with `.get()` outside one (never on a UI thread). A WinRT
   `IAsyncOperation<T>` can only carry WinRT types, and the answers are C++ structs, hence the small coroutine type of
@@ -71,6 +84,7 @@ int main()
 - A `Client` is a reference to shared state: copies share the connection and the settings, it may be used from
   several threads, and an operation keeps the state alive while it runs.
 - TLS, proxies and root certificates are the system's (`HttpBaseProtocolFilter`); the HTTP cache is bypassed.
+  `client.HttpFilter(filter)` sends the requests through an `IHttpFilter` of your own instead.
 
 ### Packaged apps
 
@@ -101,11 +115,11 @@ example and the test that way. With the `Microsoft.Windows.CppWinRT` NuGet packa
 The [releases](https://github.com/se7enxweb/exponentialcms-client-cppwinrt/releases) carry
 `expclient-cppwinrt-<version>-win-x64.zip` (`-win-x86`, `-win-arm64`): `expcat.exe` and the headers.
 
-Version 0.0.2:
+Version 0.0.3:
 
-- [expclient-cppwinrt-0.0.2-win-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v0.0.2/expclient-cppwinrt-0.0.2-win-x64.zip)
-- [expclient-cppwinrt-0.0.2-win-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v0.0.2/expclient-cppwinrt-0.0.2-win-x86.zip)
-- [expclient-cppwinrt-0.0.2-win-arm64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v0.0.2/expclient-cppwinrt-0.0.2-win-arm64.zip)
+- [expclient-cppwinrt-0.0.3-win-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v0.0.3/expclient-cppwinrt-0.0.3-win-x64.zip)
+- [expclient-cppwinrt-0.0.3-win-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v0.0.3/expclient-cppwinrt-0.0.3-win-x86.zip)
+- [expclient-cppwinrt-0.0.3-win-arm64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v0.0.3/expclient-cppwinrt-0.0.3-win-arm64.zip)
 
 The links of every version are in its release notes. A download link has the form
 `https://exponential.gateway.scarf.sh/exponentialcms-client-cppwinrt/v<version>/<file>`: it redirects to the file
@@ -137,7 +151,9 @@ Visual Studio 2022 (CI) with a Windows SDK from 10.0.17134 on.
 ## How it is tested
 
 On GitHub-hosted Windows runners: CMake builds x64, x86 and ARM64 and runs the decoder test (the generated decoders
-against fixtures of the contract, the URL escaping, the base address, `Task<T>` and its exceptions) on x64 and x86;
+against fixtures of the contract, the URL escaping, the base address, `Task<T>` and its exceptions, and a POST with
+a JSON body through an HTTP filter that checks the method, the Content-Type and the body and answers itself) on x64
+and x86;
 MSBuild builds the solution and runs the test; a separate program installs the client through the vcpkg overlay
 port, builds and runs. On Linux, the contract is checked as OpenAPI 3.1 and `api.h` as what it generates. Nothing
 talks to a live site in CI.

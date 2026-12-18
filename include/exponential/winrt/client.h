@@ -5,6 +5,10 @@
 //     exponential::ContentPage page = co_await client.ListChildrenAsync(2, { .limit = 20 });
 //     for (auto const& item : page.items) { ... item.name.value_or(L"") ... }
 //
+//     winrt::Windows::Data::Json::JsonObject body;                 // a write operation: its body as JSON
+//     body.SetNamedValue(L"language", winrt::Windows::Data::Json::JsonValue::CreateStringValue(L"eng-GB"));
+//     exponential::EditorialLock lock = co_await client.EditorialLockAcquireAsync(42, body);
+//
 // The value types and the operations are generated from the kernel's contract (api.h). Every operation is a
 // coroutine: co_await it, or call .get() outside a coroutine (never on a UI thread). A failure throws
 // exponential::Error (the network, TLS, the HTTP status with the problem's title, the JSON). A Client is a
@@ -30,6 +34,7 @@
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Security.Cryptography.Certificates.h>
+#include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.System.Threading.h>
 #include <winrt/Windows.Web.Http.h>
 #include <winrt/Windows.Web.Http.Filters.h>
@@ -37,11 +42,11 @@
 
 #include "exponential/winrt/api.h"
 
-#define EXPONENTIAL_CPPWINRT_VERSION "0.0.2"
+#define EXPONENTIAL_CPPWINRT_VERSION "0.0.3"
 
 namespace exponential
 {
-    inline constexpr wchar_t client_version[] = L"0.0.2";
+    inline constexpr wchar_t client_version[] = L"0.0.3";
 
     // A failed request: status() is the HTTP status (0 when there was no answer), title() and detail() those of the
     // RFC 9457 problem the server sent, code() the HRESULT of a network or TLS failure.
@@ -132,6 +137,16 @@ namespace exponential
             m->rebuild();
         }
 
+        // The HTTP filter the requests go through, instead of a new HttpBaseProtocolFilter: a filter of your own (a
+        // proxy, logging, a test that answers itself). nullptr goes back to the default. VerifyCertificates() applies
+        // only to the default filter.
+        void HttpFilter(winrt::Windows::Web::Http::Filters::IHttpFilter filter)
+        {
+            std::lock_guard guard(m->lock);
+            m->filter = std::move(filter);
+            m->rebuild();
+        }
+
         // The X-Exponential-Schema of the last answer; when it differs from exponential::schema_hash, the site serves
         // a newer contract and the client can be regenerated.
         winrt::hstring ServedSchema() const
@@ -143,6 +158,17 @@ namespace exponential
         // A GET of path (with its query, relative to the API root, e.g. L"/version"): the parsed JSON of a 2xx
         // answer. Throws exponential::Error.
         Task<winrt::Windows::Data::Json::IJsonValue> GetAsync(winrt::hstring path_and_query) const
+        {
+            Client self = *this;
+            co_return co_await self.SendAsync(L"GET", std::move(path_and_query), nullptr);
+        }
+
+        // One request: method (L"GET", L"POST", L"PUT", L"PATCH", L"DELETE") on path (with its query, relative to the
+        // API root). body, a JsonObject or a JsonValue, is sent with HttpStringContent as application/json; nullptr
+        // sends none. The answer is read like a GET answer: the parsed JSON of a 2xx answer. Throws
+        // exponential::Error.
+        Task<winrt::Windows::Data::Json::IJsonValue> SendAsync(winrt::hstring method, winrt::hstring path_and_query,
+                                                               winrt::Windows::Data::Json::IJsonValue body) const
         {
             using namespace winrt::Windows::Web::Http;
             using winrt::Windows::Data::Json::JsonValue;
@@ -156,8 +182,14 @@ namespace exponential
                 std::lock_guard guard(state->lock);
                 http = state->http;
                 timeout = state->timeout;
-                request = HttpRequestMessage(HttpMethod::Get(),
+                request = HttpRequestMessage(HttpMethod{ method },
                                              winrt::Windows::Foundation::Uri{ state->base + path_and_query });
+                if (body)
+                {
+                    request.Content(HttpStringContent(body.Stringify(),
+                                                      winrt::Windows::Storage::Streams::UnicodeEncoding::Utf8,
+                                                      L"application/json"));
+                }
                 auto headers = request.Headers();
                 headers.Accept().TryParseAdd(L"application/json");
                 headers.UserAgent().TryParseAdd(winrt::hstring{ L"exponentialcms-client-cppwinrt/" }
@@ -253,7 +285,16 @@ namespace exponential
         Task<winrt::Windows::Data::Json::JsonObject> GetObjectAsync(winrt::hstring path_and_query) const
         {
             Client self = *this;
-            auto value = co_await self.GetAsync(std::move(path_and_query));
+            co_return co_await self.SendObjectAsync(L"GET", std::move(path_and_query), nullptr);
+        }
+
+        // SendAsync() for an answer that must be a JSON object.
+        Task<winrt::Windows::Data::Json::JsonObject> SendObjectAsync(winrt::hstring method,
+                                                                     winrt::hstring path_and_query,
+                                                                     winrt::Windows::Data::Json::IJsonValue body) const
+        {
+            Client self = *this;
+            auto value = co_await self.SendAsync(std::move(method), std::move(path_and_query), std::move(body));
             if (!value || value.ValueType() != winrt::Windows::Data::Json::JsonValueType::Object)
             {
                 throw Error("the answer is not a JSON object", 200);
@@ -279,6 +320,7 @@ namespace exponential
             std::optional<winrt::hstring> siteaccess;
             std::chrono::milliseconds timeout{ std::chrono::seconds(30) };
             bool verify = true;
+            winrt::Windows::Web::Http::Filters::IHttpFilter filter{ nullptr };
             winrt::hstring served_schema;
             winrt::Windows::Web::Http::HttpClient http{ nullptr };
 
@@ -287,19 +329,24 @@ namespace exponential
                 using namespace winrt::Windows::Web::Http::Filters;
                 using winrt::Windows::Security::Cryptography::Certificates::ChainValidationResult;
 
-                HttpBaseProtocolFilter filter;
-                filter.AllowUI(false);
-                filter.CacheControl().ReadBehavior(HttpCacheReadBehavior::MostRecent);
+                if (filter)
+                {
+                    http = winrt::Windows::Web::Http::HttpClient(filter);
+                    return;
+                }
+                HttpBaseProtocolFilter base;
+                base.AllowUI(false);
+                base.CacheControl().ReadBehavior(HttpCacheReadBehavior::MostRecent);
                 if (!verify)
                 {
-                    auto ignorable = filter.IgnorableServerCertificateErrors();
+                    auto ignorable = base.IgnorableServerCertificateErrors();
                     ignorable.Append(ChainValidationResult::Untrusted);
                     ignorable.Append(ChainValidationResult::Expired);
                     ignorable.Append(ChainValidationResult::InvalidName);
                     ignorable.Append(ChainValidationResult::IncompleteChain);
                     ignorable.Append(ChainValidationResult::WrongUsage);
                 }
-                http = winrt::Windows::Web::Http::HttpClient(filter);
+                http = winrt::Windows::Web::Http::HttpClient(base);
             }
         };
 

@@ -9,10 +9,12 @@ Python. It walks the contract the way the C generator of the Amiga, Win32 and DO
 
     every object schema       a struct exponential::<Name> with raw (the JsonObject) and a field per property,
                               and detail::read(JsonObject, <Name>&), its decoder
-    every GET operation       <OperationId>Async() on the client (detail::ClientOperations<D>, which Client derives
-                              from): path parameters and required query parameters are arguments, the optional query
-                              parameters a <OperationId>Params struct; the answer is a Task<<Name>>, or a
-                              Task<IJsonValue> when the contract gives no type
+    every operation           <OperationId>Async() on the client (detail::ClientOperations<D>, which Client derives
+                              from), GET, POST, PUT, PATCH and DELETE: path parameters and required query parameters
+                              are arguments, then the request body of a write operation (an IJsonValue: a JsonObject
+                              or a JsonValue, sent as application/json; nullptr when the contract makes it optional),
+                              the optional query parameters a <OperationId>Params struct; the answer is a
+                              Task<<Name>>, or a Task<IJsonValue> when the contract gives no type
 
 The field types:
 
@@ -181,7 +183,7 @@ def param(p):
 operations = []
 for path, ops in doc["paths"].items():
     for method, o in ops.items():
-        if method != "get":
+        if method not in ("get", "post", "put", "patch", "delete"):
             continue
         op_name = pascal(o["operationId"])
         args, code = [], []
@@ -213,10 +215,14 @@ for path, ops in doc["paths"].items():
             else:
                 optional.append((ctype, snake(p["name"]), p))
                 code.append(f"url.query({wide(p['name'])}, params.{snake(p['name'])});")
+        rb = o.get("requestBody") or {}
+        body = "application/json" in rb.get("content", {})
+        if body:
+            args.append(("winrt::Windows::Data::Json::IJsonValue", "body" if rb.get("required") else "body = nullptr"))
         resp = o["responses"].get("200", {}).get("content", {}).get("application/json", {}).get("schema", {})
         cls = target(ref_name(resp["$ref"])) if "$ref" in resp else None
         rname = ref_name(resp["$ref"]) if cls else None
-        operations.append({"name": op_name + "Async", "params": op_name + "Params" if optional else None,
+        operations.append({"name": op_name + "Async", "method": method.upper(), "body": body, "params": op_name + "Params" if optional else None,
                            "optional": optional, "path": path, "args": args, "code": code, "cls": cls,
                            "rname": rname, "summary": comment(o.get("summary") or o["operationId"]),
                            "id": o["operationId"]})
@@ -334,20 +340,24 @@ for op in operations:
     if op["params"]:
         sig.append(f"{op['params']} params = {{}}")
     result = op["rname"] if op["cls"] else JV
-    H.append(f"            // {op['summary']} GET {op['path']} ({op['id']})")
+    H.append(f"            // {op['summary']} {op['method']} {op['path']} ({op['id']})")
     H.append(f"            Task<{result}> {op['name']}({', '.join(sig)}) const")
     H.append("            {")
     H.append("                D self = static_cast<D const&>(*this);")
     H.append("                Url url;")
     for line in op["code"]:
         H.append(f"                {line}")
+    if op["method"] != "GET":
+        call = f"Send{{}}Async({wide(op['method'])}, url.str(), {'std::move(body)' if op['body'] else 'nullptr'})"
+    else:
+        call = "Get{}Async(url.str())"
     if op["cls"]:
-        H.append("                auto o = co_await self.GetObjectAsync(url.str());")
+        H.append(f"                auto o = co_await self.{call.format('Object')};")
         H.append(f"                {op['rname']} answer;")
         H.append("                read(o, answer);")
         H.append("                co_return answer;")
     else:
-        H.append("                co_return co_await self.GetAsync(url.str());")
+        H.append(f"                co_return co_await self.{call.format('')};")
     H.append("            }")
     H.append("")
 H[-1:] = []

@@ -1,5 +1,6 @@
-// decode.cpp - the generated decoders against fixtures of the contract, the URL escaping, the base address and
-// Task<T> (no network). Built and run on Windows in CI: ctest.
+// decode.cpp - the generated decoders against fixtures of the contract, the URL escaping, the base address,
+// Task<T>, and a write operation through an HTTP filter that answers itself (no network). Built and run on Windows
+// in CI: ctest.
 //
 // SPDX-FileCopyrightText: 2026 7x (se7enx.com), Exponential Foundation and 7x
 // SPDX-License-Identifier: MIT OR LGPL-2.1-or-later OR GPL-2.0-or-later
@@ -8,6 +9,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "exponential/winrt.h"
 
@@ -132,6 +134,82 @@ static void test_task()
     CHECK(caught);
 }
 
+// An HTTP filter that records the request and answers it itself: a lock for POST .../editorial/objects/42/lock with
+// the expected JSON body, an RFC 9457 problem for anything else.
+struct Recorder : winrt::implements<Recorder, winrt::Windows::Web::Http::Filters::IHttpFilter>
+{
+    winrt::hstring method, uri, content_type, body;
+
+    winrt::Windows::Foundation::IAsyncOperationWithProgress<winrt::Windows::Web::Http::HttpResponseMessage,
+                                                            winrt::Windows::Web::Http::HttpProgress>
+    SendRequestAsync(winrt::Windows::Web::Http::HttpRequestMessage request)
+    {
+        using namespace winrt::Windows::Web::Http;
+        using winrt::Windows::Storage::Streams::UnicodeEncoding;
+        method = request.Method().Method();
+        uri = request.RequestUri().AbsoluteUri();
+        content_type = {};
+        body = {};
+        if (auto content = request.Content())
+        {
+            if (auto type = content.Headers().ContentType())
+            {
+                content_type = type.MediaType();
+            }
+            body = co_await content.ReadAsStringAsync();
+        }
+        std::wstring_view path{ uri };
+        bool lock = method == L"POST" && path.ends_with(L"/api/content/v1/editorial/objects/42/lock");
+        HttpResponseMessage response{ lock ? HttpStatusCode::Ok : HttpStatusCode::NotFound };
+        response.RequestMessage(request);
+        response.Content(HttpStringContent(
+            lock ? L"{\"objectId\":42,\"language\":\"eng-GB\",\"held\":true,\"userId\":14,\"userName\":\"Administrator\","
+                   L"\"acquired\":\"2026-12-18T10:00:00+00:00\",\"expires\":\"2026-12-18T10:30:00+00:00\",\"mine\":true}"
+                 : L"{\"type\":\"about:blank\",\"title\":\"Not found\",\"status\":404,\"code\":\"not_found\"}",
+            UnicodeEncoding::Utf8, L"application/json"));
+        co_return response;
+    }
+
+    void Close()
+    {
+    }
+};
+
+static void test_write_operation()
+{
+    auto recorder = winrt::make_self<Recorder>();
+    Client client{ L"https://www.example.com" };
+    client.HttpFilter(recorder.as<winrt::Windows::Web::Http::Filters::IHttpFilter>());
+
+    // POST with a JSON body: the method, the Content-Type and the body reach the wire; the answer is decoded
+    JsonObject body;
+    body.SetNamedValue(L"language", winrt::Windows::Data::Json::JsonValue::CreateStringValue(L"eng-GB"));
+    EditorialLock lock = client.EditorialLockAcquireAsync(42, body).get();
+    CHECK(recorder->method == L"POST");
+    CHECK(recorder->uri == L"https://www.example.com/api/content/v1/editorial/objects/42/lock");
+    CHECK(recorder->content_type == L"application/json");
+    JsonObject sent{ nullptr };
+    CHECK(JsonObject::TryParse(recorder->body, sent) && sent.Size() == 1
+          && sent.GetNamedString(L"language") == L"eng-GB");
+    CHECK(lock.object_id == 42);
+    CHECK(lock.language == winrt::hstring(L"eng-GB"));
+    CHECK(lock.held == true && lock.mine == true);
+
+    // an optional body left out: no content is sent; the problem answer is an exponential::Error
+    bool caught = false;
+    try
+    {
+        client.EditorialLockReleaseAsync(43).get();
+    }
+    catch (Error const& e)
+    {
+        caught = e.status() == 404 && e.title() == L"Not found";
+    }
+    CHECK(caught);
+    CHECK(recorder->method == L"POST");
+    CHECK(recorder->content_type.empty() && recorder->body.empty());
+}
+
 int main()
 {
     winrt::init_apartment();
@@ -139,11 +217,12 @@ int main()
     test_version();
     test_url_and_client();
     test_task();
+    test_write_operation();
     if (failures != 0)
     {
         std::printf("FAIL %d checks\n", failures);
         return 1;
     }
-    std::printf("PASS the generated decoders read the fixtures; URLs, the client and Task<T> work\n");
+    std::printf("PASS the generated decoders read the fixtures; URLs, the client, Task<T> and a write operation work\n");
     return 0;
 }
