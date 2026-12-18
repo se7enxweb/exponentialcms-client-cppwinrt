@@ -164,11 +164,11 @@ namespace exponential
         }
 
         // One request: method (L"GET", L"POST", L"PUT", L"PATCH", L"DELETE") on path (with its query, relative to the
-        // API root). body, a JsonObject or a JsonValue, is sent with HttpStringContent as application/json; nullptr
-        // sends none. The answer is read like a GET answer: the parsed JSON of a 2xx answer. Throws
+        // API root). request_body, a JsonObject or a JsonValue, is sent with HttpStringContent as application/json;
+        // nullptr sends none. The answer is read like a GET answer: the parsed JSON of a 2xx answer. Throws
         // exponential::Error.
         Task<winrt::Windows::Data::Json::IJsonValue> SendAsync(winrt::hstring method, winrt::hstring path_and_query,
-                                                               winrt::Windows::Data::Json::IJsonValue body) const
+                                                               winrt::Windows::Data::Json::IJsonValue request_body) const
         {
             using namespace winrt::Windows::Web::Http;
             using winrt::Windows::Data::Json::JsonValue;
@@ -184,9 +184,9 @@ namespace exponential
                 timeout = state->timeout;
                 request = HttpRequestMessage(HttpMethod{ method },
                                              winrt::Windows::Foundation::Uri{ state->base + path_and_query });
-                if (body)
+                if (request_body)
                 {
-                    request.Content(HttpStringContent(body.Stringify(),
+                    request.Content(HttpStringContent(request_body.Stringify(),
                                                       winrt::Windows::Storage::Streams::UnicodeEncoding::Utf8,
                                                       L"application/json"));
                 }
