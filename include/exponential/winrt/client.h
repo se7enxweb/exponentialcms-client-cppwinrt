@@ -236,11 +236,15 @@ namespace exponential
                 failure = *timed_out ? std::string("the server did not answer in time")
                                     : winrt::to_string(e.message());
             }
+            // A failure is the operation's result (co_return of an exception_ptr), not a throw: unwinding this frame
+            // with an exception in flight ends 32-bit x86 programs with a fail-fast. The co_await of the operation
+            // throws it as exponential::Error all the same.
             if (!response || failure_code != winrt::hresult{})
             {
-                throw Error("the request to " + winrt::to_string(state->base) + " failed: "
-                                + (failure.empty() ? std::string("no answer") : failure),
-                            0, {}, {}, failure_code);
+                co_return std::make_exception_ptr(
+                    Error("the request to " + winrt::to_string(state->base) + " failed: "
+                              + (failure.empty() ? std::string("no answer") : failure),
+                          0, {}, {}, failure_code));
             }
 
             int status = static_cast<int>(response.StatusCode());
@@ -272,11 +276,11 @@ namespace exponential
                 {
                     message += " - " + winrt::to_string(detail_text);
                 }
-                throw Error(message, status, title_text, detail_text);
+                co_return std::make_exception_ptr(Error(message, status, title_text, detail_text));
             }
             if (!parsed)
             {
-                throw Error("the answer is not JSON", status);
+                co_return std::make_exception_ptr(Error("the answer is not JSON", status));
             }
             co_return value;
         }
