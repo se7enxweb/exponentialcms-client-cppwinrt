@@ -167,8 +167,9 @@ namespace exponential
         // API root). request_body, a JsonObject or a JsonValue, is sent with HttpStringContent as application/json;
         // nullptr sends none. The answer is read like a GET answer: the parsed JSON of a 2xx answer. Throws
         // exponential::Error.
-        Task<winrt::Windows::Data::Json::IJsonValue> SendAsync(winrt::hstring method, winrt::hstring path_and_query,
-                                                               winrt::Windows::Data::Json::IJsonValue request_body) const
+        Task<winrt::Windows::Data::Json::IJsonValue> SendAsync(
+            winrt::hstring method, winrt::hstring path_and_query,
+            winrt::Windows::Data::Json::IJsonValue request_body) const
         {
             using namespace winrt::Windows::Web::Http;
             using winrt::Windows::Data::Json::JsonValue;

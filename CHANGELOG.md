@@ -15,8 +15,13 @@
   `GetAsync()` and `GetObjectAsync()` are GETs through them, unchanged.
 - Added: `Client::HttpFilter()`, an `IHttpFilter` of your own (a proxy, logging, a test) instead of the default
   `HttpBaseProtocolFilter`.
+- Fixed: A problem answer, or a failed request, ended a 32-bit x86 program with a fail-fast instead of throwing
+  `exponential::Error`: the request coroutine was unwound with the error in flight. The request now completes with
+  the error as its result (`Task<T>` takes a `co_return` of an `exception_ptr`), and the `co_await` or `get()` of the
+  operation throws it as before. 0.0.2 had the same fault for any problem answer on x86.
 - Updated: The decoder test sends `EditorialLockAcquireAsync()` with a JSON body through a filter that checks the
-  method, the Content-Type and the body, and checks a refused write operation's problem.
+  method, the Content-Type and the body, and checks a refused write operation's problem, a problem answer of
+  `SendAsync()` and a failure through three awaiting levels.
 - Updated: Version 0.0.3 in VERSION, `EXPONENTIAL_CPPWINRT_VERSION`, the overlay port, the vcpkg consumer test and
   the README download links.
 
