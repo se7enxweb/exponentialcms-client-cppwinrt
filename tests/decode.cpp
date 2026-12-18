@@ -144,7 +144,6 @@ static void test_task()
         nested = e.status() == 404;
     }
     CHECK(nested);
-    std::printf("task: a failure through three levels\n");
     CHECK(twice(3).get() == 12);
     bool caught = false;
     try
@@ -170,6 +169,8 @@ struct Recorder : winrt::implements<Recorder, winrt::Windows::Web::Http::Filters
     {
         using namespace winrt::Windows::Web::Http;
         using winrt::Windows::Storage::Streams::UnicodeEncoding;
+        // answer from the thread pool, as a network would: a filter must not complete its operation synchronously
+        co_await winrt::resume_background();
         method = request.Method().Method();
         uri = request.RequestUri().AbsoluteUri();
         content_type = {};
@@ -191,7 +192,6 @@ struct Recorder : winrt::implements<Recorder, winrt::Windows::Web::Http::Filters
                    L"\"acquired\":\"2026-12-18T10:00:00+00:00\",\"expires\":\"2026-12-18T10:30:00+00:00\",\"mine\":true}"
                  : L"{\"type\":\"about:blank\",\"title\":\"Not found\",\"status\":404,\"code\":\"not_found\"}",
             UnicodeEncoding::Utf8, L"application/json"));
-        std::printf("filter: %ls answered %d\n", method.c_str(), lock ? 200 : 404);
         co_return response;
     }
 
@@ -209,9 +209,7 @@ static void test_write_operation()
     // POST with a JSON body: the method, the Content-Type and the body reach the wire; the answer is decoded
     JsonObject body;
     body.SetNamedValue(L"language", winrt::Windows::Data::Json::JsonValue::CreateStringValue(L"eng-GB"));
-    std::printf("write operation: POST with a body\n");
     EditorialLock lock = client.EditorialLockAcquireAsync(42, body).get();
-    std::printf("write operation: answered\n");
     CHECK(recorder->method == L"POST");
     CHECK(recorder->uri == L"https://www.example.com/api/content/v1/editorial/objects/42/lock");
     CHECK(recorder->content_type == L"application/json");
@@ -226,12 +224,10 @@ static void test_write_operation()
     bool caught = false;
     try
     {
-        std::printf("write operation: a refused POST\n");
         client.EditorialLockReleaseAsync(43).get();
     }
     catch (Error const& e)
     {
-        std::printf("write operation: refused, %s\n", e.what());
         caught = e.status() == 404 && e.title() == L"Not found";
     }
     CHECK(caught);
