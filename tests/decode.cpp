@@ -121,8 +121,30 @@ static Task<int> fails()
     throw Error("the expected failure", 404);
 }
 
+static Task<int> fails_deeper(int levels)
+{
+    if (levels == 0)
+    {
+        co_await winrt::resume_background();
+        throw Error("the expected failure", 404);
+    }
+    int x = co_await fails_deeper(levels - 1);
+    co_return x;
+}
+
 static void test_task()
 {
+    bool nested = false;
+    try
+    {
+        fails_deeper(3).get();
+    }
+    catch (Error const& e)
+    {
+        nested = e.status() == 404;
+    }
+    CHECK(nested);
+    std::printf("task: a failure through three levels\n");
     CHECK(twice(3).get() == 12);
     bool caught = false;
     try
@@ -169,6 +191,7 @@ struct Recorder : winrt::implements<Recorder, winrt::Windows::Web::Http::Filters
                    L"\"acquired\":\"2026-12-18T10:00:00+00:00\",\"expires\":\"2026-12-18T10:30:00+00:00\",\"mine\":true}"
                  : L"{\"type\":\"about:blank\",\"title\":\"Not found\",\"status\":404,\"code\":\"not_found\"}",
             UnicodeEncoding::Utf8, L"application/json"));
+        std::printf("filter: %ls answered %d\n", method.c_str(), lock ? 200 : 404);
         co_return response;
     }
 
@@ -208,6 +231,7 @@ static void test_write_operation()
     }
     catch (Error const& e)
     {
+        std::printf("write operation: refused, %s\n", e.what());
         caught = e.status() == 404 && e.title() == L"Not found";
     }
     CHECK(caught);
