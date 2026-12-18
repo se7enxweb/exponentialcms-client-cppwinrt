@@ -5,6 +5,8 @@
 // SPDX-FileCopyrightText: 2026 7x (se7enx.com), Exponential Foundation and 7x
 // SPDX-License-Identifier: MIT OR LGPL-2.1-or-later OR GPL-2.0-or-later
 #include <cstdio>
+#include <cstdlib>
+#include <exception>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -184,7 +186,9 @@ static void test_write_operation()
     // POST with a JSON body: the method, the Content-Type and the body reach the wire; the answer is decoded
     JsonObject body;
     body.SetNamedValue(L"language", winrt::Windows::Data::Json::JsonValue::CreateStringValue(L"eng-GB"));
+    std::printf("write operation: POST with a body\n");
     EditorialLock lock = client.EditorialLockAcquireAsync(42, body).get();
+    std::printf("write operation: answered\n");
     CHECK(recorder->method == L"POST");
     CHECK(recorder->uri == L"https://www.example.com/api/content/v1/editorial/objects/42/lock");
     CHECK(recorder->content_type == L"application/json");
@@ -199,6 +203,7 @@ static void test_write_operation()
     bool caught = false;
     try
     {
+        std::printf("write operation: a refused POST\n");
         client.EditorialLockReleaseAsync(43).get();
     }
     catch (Error const& e)
@@ -213,6 +218,31 @@ static void test_write_operation()
 int main()
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0);   // a crash still shows the checks that failed before it
+    std::set_terminate([] {
+        std::printf("FAIL terminate: ");
+        try
+        {
+            if (auto e = std::current_exception())
+            {
+                std::rethrow_exception(e);
+            }
+            std::printf("no exception\n");
+        }
+        catch (winrt::hresult_error const& e)
+        {
+            std::printf("hresult_error 0x%08x %s\n", static_cast<unsigned>(static_cast<int32_t>(e.code())),
+                        winrt::to_string(e.message()).c_str());
+        }
+        catch (std::exception const& e)
+        {
+            std::printf("%s\n", e.what());
+        }
+        catch (...)
+        {
+            std::printf("an unknown exception\n");
+        }
+        std::abort();
+    });
     winrt::init_apartment();
     test_page();
     test_version();
