@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Updated: The port prepared for the vcpkg registry (`vcpkg/upstream/`) takes v0.0.3, with the SHA512 of its tag
+  archive; it named 0.0.1 until now.
+
 ## 0.0.3
 
 - Added: The write operations of the kernel's core contract (schema `32822b8b68a6`). 0.0.2 generated only its GET
