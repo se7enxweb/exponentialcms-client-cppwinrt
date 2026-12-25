@@ -48,6 +48,13 @@ namespace exponential
                 finish([&] { state->value.emplace(std::move(value)); });
             }
 
+            // co_return of an exception_ptr: the operation fails with it without a throw in its own frame; the
+            // co_await or get() throws it.
+            void return_value(std::exception_ptr error)
+            {
+                finish([&] { state->error = std::move(error); });
+            }
+
             void unhandled_exception() noexcept
             {
                 finish([&] { state->error = std::current_exception(); });
